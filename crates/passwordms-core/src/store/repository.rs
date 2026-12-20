@@ -1001,8 +1001,12 @@ impl Repository {
             .cloned()
             .collect();
         // #531 新排序模型（**favorite 不再置顶**，favorite 保留为纯标记）：
-        // 钉住块（pin_order ASC）→ 未钉住（use_count DESC → last_used_at DESC（None=0）
-        // → updated_at DESC → item_id ASC 兜底）。
+        // 钉住块（pin_order ASC）→ 未钉住。
+        // D-213（1.6.12，主人拍板）：未钉住段改为**最近用过优先**——
+        // `last_used_at` DESC（None=0）→ `use_count` DESC → `updated_at` DESC → item_id ASC。
+        // 旧序（use_count 在前）下，一条条目要用到**次数超过**上面每一条才升一位，
+        // 表现为「用一次只升一格」；现在只要用过（且过了 60s 节流）就浮到未钉区最前。
+        // 钉住段与分组排序（`list_folders`）不动。
         out.sort_by(|a, b| match (a.pinned, b.pinned) {
             (true, true) => a
                 .pin_order
@@ -1011,13 +1015,10 @@ impl Repository {
             (true, false) => std::cmp::Ordering::Less,
             (false, true) => std::cmp::Ordering::Greater,
             (false, false) => b
-                .use_count
-                .cmp(&a.use_count)
-                .then_with(|| {
-                    b.last_used_at
-                        .unwrap_or(0)
-                        .cmp(&a.last_used_at.unwrap_or(0))
-                })
+                .last_used_at
+                .unwrap_or(0)
+                .cmp(&a.last_used_at.unwrap_or(0))
+                .then_with(|| b.use_count.cmp(&a.use_count))
                 .then_with(|| b.updated_at.cmp(&a.updated_at))
                 .then_with(|| a.item_id.cmp(&b.item_id)),
         });

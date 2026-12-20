@@ -251,7 +251,7 @@ export interface ItemDto {
   updated_at: number;
   rev: number;
   modified_by: string;
-  // #531：排序模型 = 钉住块（pin_order）→ 未钉按频度（use_count → last_used_at → updated_at）。
+  // #531：排序模型 = 钉住块（pin_order）→ 未钉「最近用过优先」（D-213：last_used_at → use_count → updated_at）。
   // 后端在途（#531 并行注册中）：落地前 wire 上没有这些键 → 运行时为 undefined，
   // 组件层一律用 `pinned === true` 这类守卫读，不得直接当真值用。
   pinned: boolean;

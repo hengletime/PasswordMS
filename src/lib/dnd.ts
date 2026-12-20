@@ -1,7 +1,7 @@
 // #531 拖拽排序 —— 纯逻辑层（可离屏单测，不碰 DOM / 指针事件）。
 //
 // 排序模型（客户拍板，唯一权威）：
-//   钉住块（顶部，按 pin_order）→ 未钉住按频度（use_count DESC → last_used_at DESC → updated_at DESC）。
+//   钉住块（顶部，按 pin_order）→ 未钉住最近用过优先（D-213：last_used_at DESC → use_count DESC → updated_at DESC）。
 //   拖拽 = 钉住到该位置；已钉住互拖 = 调整钉住顺序；**收藏不再置顶**（星标仅过滤语义）。
 //
 // 列表顺序完全由后端返回序决定，前端**不再排序**；本模块只回答三个问题：

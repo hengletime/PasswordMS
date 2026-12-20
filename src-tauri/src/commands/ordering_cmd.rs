@@ -1,7 +1,8 @@
 //! 钉住 / 频度 / 归组命令（#531：拖拽排序与频度置顶）。
 //!
 //! 语义裁定见 `docs/02-arch.md` 数据模型节：排序 = 钉住块（`pin_order` ASC）→
-//! 未钉住（`use_count` DESC → `last_used_at` DESC → `updated_at` DESC → id ASC）；
+//! 未钉住（D-213：`last_used_at` DESC → `use_count` DESC → `updated_at` DESC → id ASC，
+//!   即「最近用过优先」；#531 原序 `use_count` 在前）；
 //! 「使用」= 仅复制动作（前端在复制成功后调 `record_item_usage` 埋点），60s 节流；
 //! 收藏（favorite）只是标记，不参与排序。
 

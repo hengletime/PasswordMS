@@ -83,8 +83,8 @@ export interface RankableCandidate {
  * ## 为什么空查询**不排序**、同分也不设次键（D-196，主人 2026-11-04 真机）
  *
  * 顺序不是前端能自己决定的东西。后端 `list_items` 已按
- * 「钉住块 `pin_order` ASC → 未钉住 `use_count` DESC → `last_used_at` DESC
- * → `updated_at` DESC → `item_id` ASC」排好，两个入口拿到的数组都带着这个顺序
+ * 「钉住块 `pin_order` ASC → 未钉住 `last_used_at` DESC → `use_count` DESC
+ * → `updated_at` DESC → `item_id` ASC」排好（D-213 起最近用过优先），两个入口拿到的数组都带着这个顺序
  * （`login_candidates` 的 `filter_map` 与 DTO 的 `map` 都保序）。
  *
  * 前端再补一层 `use_count` + 标题序就会把整块顺序**覆盖**掉：钉住条目的 `use_count`

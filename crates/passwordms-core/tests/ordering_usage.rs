@@ -1,8 +1,9 @@
 //! #531 拖拽排序与频度置顶：排序模型 / 60s 节流 / 钉住 / 归组 / 旧库兼容 回归。
 //!
 //! 锁死的语义（客户已拍板，见 docs/02-arch.md 数据模型节）：
-//! - 列表排序 = **钉住块在顶**（`pin_order` ASC）→ 未钉住按使用频度
-//!   （`use_count` DESC → `last_used_at` DESC → `updated_at` DESC → `item_id` ASC）；
+//! - 列表排序 = **钉住块在顶**（`pin_order` ASC）→ 未钉住**最近用过优先**（D-213）：
+//!   `last_used_at` DESC → `use_count` DESC → `updated_at` DESC → `item_id` ASC；
+//!   （#531 原序为 `use_count` 在前，1.6.12 起由 D-213 改写，见该测试）
 //! - **favorite 不再置顶**（保留为纯标记）；
 //! - 「使用」= 仅复制动作，同条目 60 秒节流（`USAGE_THROTTLE_MS`）；
 //! - 分组频度 = 组内条目 `use_count` 之和（`last_used_at` 取组内最大）；
@@ -91,30 +92,65 @@ fn titles(repo: &Repository) -> Vec<String> {
         .collect()
 }
 
-/// **① list_items 新排序**：钉住块（pin_order ASC）→ 频度段四键逐一生效。
+/// **① list_items 新排序**：钉住块（pin_order ASC）→ 未钉住段各键逐一生效（D-213 序）。
 ///
-/// - 钉住块：`p2(pin_order=2)`、`p1(pin_order=1)` → 按 pin_order，与 use_count 无关；
-/// - 未钉住：`hot(use 5)` > `warm(use 3)` > `recent(use 0, last_used 新)` >
-///   `updated(use 0, updated_at 新)` > `stale(use 0, updated_at 旧)`（id 兜底不触发）。
+/// - 钉住块：`p2(pin_order=2)`、`p1(pin_order=1)` → 按 pin_order，与使用记录无关；
+/// - 未钉住（最近用过优先）：`few(last 900)` > `recent(last 800)` > `hot(last 700, use 5)`
+///   > `warm(last 700, use 3)` > `updated(从未用过, updated_at 新)` > `stale(…, 旧)`。
 #[test]
-fn list_items_orders_pinned_block_then_frequency() {
+fn list_items_orders_pinned_block_then_recency() {
     let dir = temp_dir("sort");
     let mut session = Session::create(&dir.join("v"), PWD, true).unwrap();
     let repo = session.repo_mut().unwrap();
 
     put_login(repo, "p1", 100, 0, None, true, 2, false);
     put_login(repo, "p0", 100, 0, None, true, 1, false);
-    put_login(repo, "hot", 100, 5, Some(900), false, 0, false);
-    put_login(repo, "warm", 100, 3, Some(900), false, 0, false);
+    put_login(repo, "few", 100, 1, Some(900), false, 0, false);
+    put_login(repo, "hot", 100, 5, Some(700), false, 0, false);
+    put_login(repo, "warm", 100, 3, Some(700), false, 0, false);
     put_login(repo, "recent", 100, 0, Some(800), false, 0, false);
-    // use_count 与 last_used_at 全同 → 落到 updated_at 兜底：新的在前。
+    // 从未用过（last_used_at=None）→ 落到 updated_at 兜底：新的在前。
     put_login(repo, "stale", 100, 0, None, false, 0, false);
     put_login(repo, "updated", 200, 0, None, false, 0, false);
 
     assert_eq!(
         titles(repo),
-        vec!["p0", "p1", "hot", "warm", "recent", "updated", "stale"],
-        "钉住块按 pin_order ASC 在顶；未钉住按 use_count → last_used_at → updated_at"
+        vec!["p0", "p1", "few", "recent", "hot", "warm", "updated", "stale"],
+        "钉住块按 pin_order ASC 在顶；未钉住按 last_used_at → use_count → updated_at（D-213）"
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// **①' D-213：用过一次就浮到未钉区最前**（主人 2026-12-20 真机反例：旧序下
+/// 「多次选同一条目只上升一个位置」——次数得超过上面每一条才升一格）。
+///
+/// 注入时钟绕开 60s 节流；`cold` 此前从未用过（use 0 / last None），上面压着两条
+/// 次数分别为 9 与 4 的条目。记一次使用后 `cold` 必须直接到未钉区第一位，
+/// 而不是只越过一条。钉住的仍在它前面。
+#[test]
+fn d213_single_use_jumps_to_top_of_unpinned() {
+    let dir = temp_dir("d213");
+    let mut session = Session::create(&dir.join("v"), PWD, true).unwrap();
+    let repo = session.repo_mut().unwrap();
+
+    put_login(repo, "钉", 100, 0, None, true, 1, false);
+    let _heavy = put_login(repo, "heavy", 100, 9, Some(1_000), false, 0, false);
+    let _mid = put_login(repo, "mid", 100, 4, Some(2_000), false, 0, false);
+    let cold = put_login(repo, "cold", 50, 0, None, false, 0, false);
+
+    assert_eq!(
+        titles(repo),
+        vec!["钉", "mid", "heavy", "cold"],
+        "用之前：cold 从未用过，排在未钉区最后"
+    );
+
+    repo.record_item_usage_at(&cold, 3_000).unwrap();
+
+    assert_eq!(
+        titles(repo),
+        vec!["钉", "cold", "mid", "heavy"],
+        "用过一次（use_count 仅 1）即浮到未钉区最前；钉住块不受影响"
     );
 
     let _ = std::fs::remove_dir_all(&dir);
