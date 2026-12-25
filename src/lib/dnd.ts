@@ -132,7 +132,7 @@ export function autoScrollDelta(
  *   （before → [...钉住块, A, B]；after → [...钉住块, B, A]）——视觉与拖放位置一致，顺序持久。
  *   覆盖四种组合：都未钉 / A 已钉 B 未钉（B 收编）/ A 未钉 B 已钉（既有行为）/ 都已钉（纯重排）。
  * - 拖到空白处/非行目标（targetId = null）：已钉 A = 挪到钉住块末尾；未钉 A = 无动作。
- * - 从未被拖过的条目继续按频度自动排（钉住块之后），不变。
+ * - 从未被拖过的条目继续按最近用过优先自动排（钉住块之后，D-213），不变。
  * - 目标已在钉住集合时不重复收编；draggedId === targetId（拖回自己）= null。
  *
  * @param currentPinnedIds 当前钉住集合（按 pin_order，即后端返回序）

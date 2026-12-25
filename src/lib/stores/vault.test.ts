@@ -258,7 +258,7 @@ describe('#531 排序与频度命令透传', () => {
     expect(listMock).toHaveBeenCalledTimes(2);
   });
 
-  it('recordItemUsage：埋点成功后 reload（未钉区按频度排，用过的条目要浮上来）', async () => {
+  it('recordItemUsage：埋点成功后 reload（未钉区按最近用过优先排，用过的条目要浮上来）', async () => {
     itemsRecordUsageMock.mockResolvedValue(undefined);
     listMock.mockResolvedValue([]);
 

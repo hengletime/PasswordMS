@@ -78,7 +78,7 @@ describe('#531 钉住顺序 pinnedOrderAfterDrop', () => {
     expect(pinnedOrderAfterDrop(['a', 'b'], 'x', 'b', false)).toEqual(['a', 'b', 'x']);
   });
 
-  it('未钉拖到空白处（目标 null）→ null（频度序原样，零 IPC；D-84 语义保留）', () => {
+  it('未钉拖到空白处（目标 null）→ null（未钉区序原样，零 IPC；D-84 语义保留）', () => {
     expect(pinnedOrderAfterDrop(['a'], 'x', null, true)).toBeNull();
     expect(pinnedOrderAfterDrop([], 'x', null, false)).toBeNull();
   });

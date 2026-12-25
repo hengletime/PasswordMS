@@ -305,7 +305,7 @@ class VaultStore {
 
   /**
    * 复制成功后的使用埋点（后端 60s 节流）。成功后 reload：
-   * 未钉住区按频度排，埋点会让刚用过的条目浮到前面 —— 这正是「频度置顶」的可见行为。
+   * 未钉住区按最近用过优先排（D-213），埋点会让刚用过的条目浮到最前。
    */
   async recordItemUsage(itemId: string): Promise<void> {
     try {

@@ -80,7 +80,7 @@
         items = [];
         return;
       }
-      // 全量条目：小窗不做分组/收藏过滤，空查询时按频度给"最常用的那几条"。
+      // 全量条目：小窗不做分组/收藏过滤，空查询时按后端顺序给最该看的几条（钉住 → 最近用过，D-213）。
       items = await api.items.list(undefined, undefined, undefined);
       const settings = await api.settings.get();
       clipboardSecs = settings.clipboard_clear_secs ?? 30;

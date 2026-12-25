@@ -2525,10 +2525,9 @@ pub struct VaultSettings {
 | `pin_order` | `i64` | #531，`#[serde(default)]`：钉住块内顺序（小在前；未钉住恒 0） |
 
 > **#531 排序模型（拖拽排序与频度置顶，客户已拍板）**：
-> - **列表排序 = 钉住块在顶（`pin_order` ASC）→ 未钉住按使用频度**（`use_count` DESC → `last_used_at` DESC（`None`=0）→ `updated_at` DESC → `item_id` ASC 兜底）。
->   **D-213 修订（1.6.12，主人拍板）**：未钉住段改为**最近用过优先**——`last_used_at` DESC（`None`=0）→ `use_count` DESC → `updated_at` DESC → `item_id` ASC。原序下一条条目的次数要超过上面每一条才升一位（主人实测「多次选同一条目只上升一个位置」）；现只要用过即浮到未钉区最前。钉住段与分组排序（下文 `list_folders`）不变。两个排序段是互斥块：钉住条目完全不参与频度比较。**D-84 交互语义（v2.17）**：未钉区也可手动排序——前端拖 A 到 B 上把 B 一并收编进钉住块（`set_*_pin(true)` ×2 按需 + `reorder_pinned_*`，await 串行，先钉后排满足「id 必须已钉住」的整体校验）；本节后端排序模型与 IPC 契约零改动，变化只在前端何时发 `set_item_pin`/`set_folder_pin`。
+> - **列表排序 = 钉住块在顶（`pin_order` ASC）→ 未钉住按「最近用过优先」**（**D-213（1.6.12，主人拍板）起**：`last_used_at` DESC（`None`=0）→ `use_count` DESC → `updated_at` DESC → `item_id` ASC 兜底；#531 原序为 `use_count` 在前 → `last_used_at`）。原序下一条条目的次数要超过上面每一条才升一位（主人实测「多次选同一条目只上升一个位置」）；现只要用过即浮到未钉区最前。钉住段与分组排序（下文 `list_folders`）不变。两个排序段是互斥块：钉住条目完全不参与频度比较。**D-84 交互语义（v2.17）**：未钉区也可手动排序——前端拖 A 到 B 上把 B 一并收编进钉住块（`set_*_pin(true)` ×2 按需 + `reorder_pinned_*`，await 串行，先钉后排满足「id 必须已钉住」的整体校验）；本节后端排序模型与 IPC 契约零改动，变化只在前端何时发 `set_item_pin`/`set_folder_pin`。
 > - **`favorite` 不再置顶**——保留为纯标记，排序完全不参与（`toggle_favorite` 命令与字段原样保留）。
-> - **「使用」= 仅复制动作**：前端在复制成功后调 `record_item_usage` 埋点（`copy_secret` 不感知 item_id）；同条目 **60 秒节流**（`USAGE_THROTTLE_MS`，`record_item_usage_at` 注入时钟可测）——窗口内调用零状态变更（不写帧、不推 rev）。计频 `use_count += 1; last_used_at = Some(now); rev += 1`，**`updated_at` 不变**（不把「复制过」伪装成「修改过」）。
+> - **「使用」= 复制成功或自动输入成功（D-206 起浮层注入也计一次）**：前端在成功后调 `record_item_usage` 埋点（`copy_secret` 不感知 item_id）；同条目 **60 秒节流**（`USAGE_THROTTLE_MS`，`record_item_usage_at` 注入时钟可测）——窗口内调用零状态变更（不写帧、不推 rev）。计频 `use_count += 1; last_used_at = Some(now); rev += 1`，**`updated_at` 不变**（不把「复制过」伪装成「修改过」）。
 > - **分组频度 = 组内条目 `use_count` 之和**（`last_used_at` 取组内最大），`list_folders` 调用时现算（`Repository::folder_usage`，与 `FolderDto` 的聚合字段同源——UI 显示数字与排序依据必然一致）。
 > - 钉住/重排/归组的写入语义：`rev += 1` 走正常 LWW；`set_item_pin`/`set_folder_pin` 同步推进 `updated_at`（用户主动操作，同 `toggle_favorite` 先例）；`reorder_pinned_items`/`reorder_pinned_folders` 先**整体校验**（id 必须存在且已钉住，未钉住报 `ERR_VALIDATION`）再落笔、变更者才推 rev（同序重放零写入）；`move_item_to_folder` 目标分组必须存在（否则 `ERR_VALIDATION`）、`updated_at` 不变。
 
@@ -2546,8 +2545,8 @@ pub struct Item {
   pub attachments: Vec<AttachmentMeta>,  // D-60
   pub pinned: bool,                      // #531 钉住标记
   pub pin_order: i64,                    // #531 钉住块内顺序（未钉住恒 0）
-  pub use_count: u64,                    // #531 使用频度（仅复制动作计数，60s 节流）
-  pub last_used_at: Option<i64>,         // #531 最近计频时间（节流判定 + 次级排序键）
+  pub use_count: u64,                    // #531 使用频度（复制 + 自动输入计数，60s 节流）
+  pub last_used_at: Option<i64>,         // #531 最近计频时间（节流判定 + 未钉段主排序键，D-213）
 }
 
 #[serde(tag = "type", rename_all = "snake_case")]

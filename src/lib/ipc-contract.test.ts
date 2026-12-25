@@ -155,7 +155,7 @@ describe('ipc command contract', () => {
   });
 
   it('keeps the six #531 ordering commands wired on both sides', () => {
-    // #531：排序模型 = 钉住块（pin_order）→ 未钉按频度。六条全链新命令，前端先落、
+    // #531：排序模型 = 钉住块（pin_order）→ 未钉按最近用过优先（D-213）。六条全链新命令，前端先落、
     // 后端（kodouma）并行注册 —— 后端落地前 `registered` 少这六条是**约定的红**
     // （报告里如实标注，等后端落地后复跑须全绿）。任一侧漏一条 = 运行期 `command not found`。
     for (const name of [

@@ -216,7 +216,7 @@ fn ungrouped_order_is_identical_to_all_view() {
         .collect();
     assert_eq!(
         from_all, direct,
-        "未分组视图与全部视图的排序必须共用同一份实现（钉住在最前，其余按频度）"
+        "未分组视图与全部视图的排序必须共用同一份实现（钉住在最前，其余按最近用过优先，D-213）"
     );
     // 钉住的 u3 必须排第一 —— 证明排序真的生效，不是两个空列表相等。
     assert_eq!(direct.first(), Some(&u3));

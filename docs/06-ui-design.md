@@ -453,13 +453,13 @@ textarea.pms-input { padding: .6rem .75rem; line-height: 1.6; resize: vertical; 
 
 #### 5.4.2 拖拽排序与频度置顶（#531，v2.16；D-84 修订，v2.17）
 
-> 客户拍板的排序模型：**钉住块 → 未钉按频度**。收藏不再置顶（旧「收藏第一」语义作废）。
+> 客户拍板的排序模型：**钉住块 → 未钉按频度**（D-213（1.6.12）起未钉区改为「最近用过优先」，见下条与 §6.84）。收藏不再置顶（旧「收藏第一」语义作废）。
 > **D-84 修订（v2.17，真机走查反馈）**：**未钉区也可手动排序**——拖 A 到 B 上把 B 一并收编进钉住块（原「未钉拖未钉 = 无动作」是交互死锁：主人库一个钉住的都没有，未钉之间永远拖不动）。
 
 **排序语义（后端裁决序，前端不自行排序）**：
 
 - 列表序 = 钉住条目块（按 `pin_order` 升序）+ 未钉条目块（**D-213 起**：`last_used_at` DESC → `use_count` DESC → `updated_at` DESC，即「最近用过优先」；#531 原序为 `use_count` 在前，见 §6.84）。从未被拖过的条目继续自动排（钉住块之后），不变。
-- **频度由复制动作累积**：详情页复制密码 / 用户名 / TOTP 成功后调 `record_item_usage`（`ItemDetail.svelte` 的 `copyText` 成功路径），后端 `use_count + 1` 并刷新 `last_used_at`。看条目不算用，复制才算。
+- **使用记录由复制与自动输入累积**：详情页复制密码 / 用户名 / TOTP 成功、浮层自动输入成功（D-206 起）都会调 `record_item_usage`（`ItemDetail.svelte` 的 `copyText` 成功路径与 `AutotypePicker.svelte` 的 `fill` 成功路径），后端 `use_count + 1` 并刷新 `last_used_at`。看条目不算用。
 - **（D-84）拖 A 到 B 上 = B 与 A 一并收编进钉住块**，A 按插入方向排在 B 前/后（before → [...钉住块, A, B]；after → [...钉住块, B, A]）——视觉与拖放位置一致（两者相邻），顺序持久。覆盖四种组合：都未钉 / A 已钉 B 未钉（B 收编）/ A 未钉 B 已钉（既有行为）/ 都已钉（纯重排，不变）。分组侧完全同理。
 - **（D-84）拖到空白处/非行目标（targetId=null）**：已钉 A = 挪到钉住块末尾；未钉 A = 无动作。拖回原位 / 拖到自己 = 零 IPC；目标已在钉住集合不重复收编。结算纯函数 `dnd.ts::pinnedOrderAfterDrop`（23 例单测，其中 D-84 收编语义 6 例）。
 - **（D-84）松手结算三连（全部 await 串行）**：新收编目标先 `set_*_pin(true)` → 被拖者按需 `set_*_pin(true)` → `reorder_pinned_*(新序)`。串行保证 reorder 时后端 pinned 集合已含两者（后端整体校验「id 必须已钉住」，否则 `ERR_VALIDATION`）；order 数组原样下发（已含新收编目标），无需预过滤。后端模型 / IPC 契约零改动。
@@ -4971,8 +4971,8 @@ UNICODE 事件，记事本收得到）。
 **根因在前端排序，且只有这一处。** 后端链路从头到尾都是对的：
 
 ```
-repo.list_items()          钉住块(pin_order ASC) → 未钉住(use_count DESC → last_used_at
-                           DESC → updated_at DESC → item_id ASC)   ← 顺序在这里定好
+repo.list_items()          钉住块(pin_order ASC) → 未钉住(last_used_at DESC → use_count
+                           DESC → updated_at DESC → item_id ASC)   ← 顺序在这里定好（D-213 后；D-196 时未钉段为 use_count 在前）
   → login_candidates()     filter_map 保序
   → AutotypeCandidateDto   map 保序
   → 前端 rankCandidates()
@@ -4994,7 +4994,7 @@ scored.sort((a, b) => b.score - a.score); // 有查询只按得分；同分靠�
 ```
 
 `Array.prototype.sort` 自 ES2019 起保证稳定，于是同分条目保持原序 = **免费继承
-「钉住 → `pin_order` → 频度 → 最近使用 → 最近更新」全部五层语义**，且后端哪天改了
+「钉住 → `pin_order` → 最近使用 → 频度 → 最近更新」（D-213 后；当时为频度 → 最近使用）全部五层语义**，且后端哪天改了
 排序口径，前端自动跟随，不长出第二套事实。得分是前端独有的信息（后端不知道用户在
 搜什么），保留它是对的；其余维度前端一律不表态。
 

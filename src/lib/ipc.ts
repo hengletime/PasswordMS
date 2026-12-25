@@ -238,7 +238,7 @@ export const items = {
     invoke<void>('delete_item', { item_id: itemId, permanent }),
   toggleFavorite: (itemId: string, favorite: boolean): Promise<ItemDto> =>
     invoke<ItemDto>('toggle_favorite', { item_id: itemId, favorite }),
-  // #531：排序模型 = 钉住块（pin_order）→ 未钉按频度。以下命令后端并行注册中（53→59），
+  // #531：排序模型 = 钉住块（pin_order）→ 未钉按最近用过优先（D-213）。以下命令后端并行注册中（53→59），
   // 命令名与参数键已按契约钉死，逐字一致。
   // 复制成功后埋点（后端 60s 节流，前端每处复制成功调一次即可）。
   recordUsage: (itemId: string): Promise<void> =>

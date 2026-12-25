@@ -233,8 +233,8 @@ pub struct ItemDraftDto {
 /// 五个字段都不是"顺手带上"的——它们是前端 `quick-search.ts` 里 `rankCandidates` 的
 /// **真实入参**：`title` / `username` / `url` 参与 `scoreOf` 打分（`url` 包含虽然只有
 /// 20 分，但它是"按站点名搜"唯一能命中的途径，那正是热键最常见的用法），
-/// `use_count` 是空查询时的排序主轴（少了它"最常用"会静默退化成字母序）。
-/// 两处退化都不会让任何测试变红，所以字段必须齐。
+/// `use_count` 只是随行透传的元数据（**前端不拿它排序**，D-196：空查询顺序由后端
+/// `list_items` 给定），保留它是 wire 契约与将来兜底。
 ///
 /// **只回登录条目**是 [`passwordms_core::autotype_candidates::login_candidates`] 的
 /// 不变量（业务判断在 core，有单测；命令层只搬运），笔记/附件没有可注入的字段，
@@ -248,7 +248,7 @@ pub struct AutotypeCandidateDto {
     /// 无网址时为 `null`，与 `username` 同一口径。
     pub url: Option<String>,
     /// 使用次数。**前端不拿它排序**（D-196）：空查询的顺序由后端 `list_items`
-    /// 给定（钉住块 → 频度），前端层层重排会把钉住块整块抹掉。
+    /// 给定（钉住块 → 未钉按最近用过优先，D-213），前端层层重排会把钉住块整块抹掉。
     pub use_count: u64,
 }
 
